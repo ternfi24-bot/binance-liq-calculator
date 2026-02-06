@@ -1,0 +1,594 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#0b1220" />
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <title>Binance 선물 청산가 계산기</title>
+  <style>
+    :root{
+      --bg:#0b1220;
+      --card:#0f1b33;
+      --text:#e8eefc;
+      --muted:#a9b6d5;
+      --line:rgba(255,255,255,.10);
+      --accent:#6aa7ff;
+      --good:#2dd4bf;
+      --bad:#fb7185;
+      --shadow:0 16px 42px rgba(0,0,0,.35);
+      --radius:16px;
+      --pad:18px;
+      --font: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, "Noto Sans KR", "Apple SD Gothic Neo", Arial, sans-serif;
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family:var(--font);
+      background: radial-gradient(1200px 700px at 50% -80px, rgba(106,167,255,.18), transparent 60%),
+                  radial-gradient(900px 600px at 20% 20%, rgba(45,212,191,.10), transparent 55%),
+                  linear-gradient(180deg, #060b16, var(--bg));
+      color:var(--text);
+    }
+    .wrap{max-width:980px; margin:0 auto; padding:22px 14px 44px;}
+    h1{margin:8px 0 6px; font-size:26px; letter-spacing:-.2px; text-align:center;}
+    .sub{margin:0 0 18px; text-align:center; color:var(--muted); font-size:13px;}
+    .grid{display:grid; grid-template-columns:1fr; gap:14px;}
+    @media (min-width:920px){ .grid{grid-template-columns:1fr 1fr;} }
+
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,.06), rgba(255,255,255,.03));
+      border:1px solid var(--line);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      padding:var(--pad);
+    }
+    .card h2{margin:0 0 12px; font-size:15px; color:#dbe7ff; letter-spacing:-.1px;}
+    .row{display:flex; gap:12px; flex-wrap:wrap; align-items:flex-end;}
+    .field{flex:1 1 220px; min-width:190px;}
+    label{display:block; font-size:12px; color:var(--muted); margin-bottom:7px;}
+    input[type="text"], input[type="number"]{
+      width:100%;
+      padding:11px 12px;
+      border-radius:12px;
+      border:1px solid var(--line);
+      background: rgba(0,0,0,.22);
+      color:var(--text);
+      outline:none;
+    }
+    input[type="number"]{appearance:textfield;}
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button{ -webkit-appearance:none; margin:0; }
+    .small{font-size:12px; color:var(--muted); margin-top:6px; line-height:1.35;}
+    .pill{
+      display:inline-flex; gap:10px; align-items:center;
+      padding:8px 10px; border-radius:999px;
+      border:1px solid var(--line);
+      background: rgba(0,0,0,.20);
+      color:var(--text);
+      font-size:13px;
+      user-select:none;
+    }
+    .pill input{transform:translateY(1px)}
+    .pillset{display:flex; gap:10px; flex-wrap:wrap;}
+    .sliderRow{
+      display:grid;
+      grid-template-columns: 1fr 96px;
+      gap:10px;
+      align-items:center;
+    }
+    input[type="range"]{width:100%;}
+    .btn{
+      border:1px solid var(--line);
+      background: rgba(106,167,255,.12);
+      color:#eaf2ff;
+      padding:10px 12px;
+      border-radius:12px;
+      cursor:pointer;
+      font-weight:600;
+    }
+    .btn.secondary{background:rgba(255,255,255,.06)}
+    .btn.danger{background:rgba(251,113,133,.12)}
+    .btn:active{transform:translateY(1px)}
+    .topActions{display:flex; gap:10px; flex-wrap:wrap; align-items:center;}
+    .spacer{flex:1}
+
+    .table{
+      width:100%;
+      border-collapse:collapse;
+      overflow:hidden;
+      border-radius:14px;
+      border:1px solid var(--line);
+      background: rgba(0,0,0,.18);
+    }
+    .table th, .table td{
+      padding:10px 10px;
+      border-bottom:1px solid var(--line);
+      font-size:13px;
+      text-align:left;
+      vertical-align:middle;
+    }
+    .table th{color:#dbe7ff; font-size:12px; letter-spacing:.2px; background:rgba(255,255,255,.04);}
+    .table tr:last-child td{border-bottom:none;}
+    .tdnum{text-align:right;}
+    .tdcenter{text-align:center;}
+    .muted{color:var(--muted)}
+    .badge{
+      display:inline-flex; align-items:center; gap:6px;
+      padding:6px 10px; border-radius:999px;
+      background: rgba(255,255,255,.06);
+      border:1px solid var(--line);
+      font-size:12px; color:#dbe7ff;
+    }
+    .hr{height:1px; background:var(--line); margin:14px 0;}
+
+    .kpi{
+      display:flex; gap:14px; flex-wrap:wrap; align-items:stretch;
+      margin-top:12px;
+    }
+    .kpi .box{
+      flex:1 1 220px;
+      padding:14px;
+      border-radius:14px;
+      border:1px solid var(--line);
+      background: rgba(0,0,0,.18);
+    }
+    .kpi .title{font-size:12px; color:var(--muted);}
+    .kpi .value{font-size:28px; font-weight:800; margin-top:6px; letter-spacing:-.4px;}
+    .kpi .hint{font-size:12px; color:var(--muted); margin-top:8px; line-height:1.35;}
+    .value.bad{color:var(--bad)}
+    .value.good{color:var(--good)}
+    .footerNote{
+      margin-top:10px;
+      color:var(--muted);
+      font-size:12px;
+      line-height:1.45;
+    }
+.tableWrap{
+  width:100%;
+  overflow-x:auto;          /* ✅ 좁으면 가로 스크롤 */
+  -webkit-overflow-scrolling: touch;
+  border-radius:14px;
+}
+
+/* ✅ 표가 너무 좁아지지 않게 최소 폭 */
+.table{
+  min-width: 760px;         /* 필요하면 680~900 사이로 조절 */
+}
+
+/* ✅ 입력칸이 찌그러지지 않게 최소 폭 */
+.table input[type="number"]{
+  min-width: 140px;
+}
+
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Binance 선물 청산가 계산기</h1>
+    <p class="sub">USDT-M(무기한) · USDT 기준 포지션 크기 · 최대 10차 분할진입 · 롱/숏 · 격리/교차</p>
+
+    <div class="grid">
+      <div class="card">
+        <h2>기본 설정</h2>
+
+        <div class="row">
+          <div class="field">
+            <label>심볼</label>
+            <input id="symbol" type="text" />
+          </div>
+
+          <div class="field">
+            <label>포지션 방향</label>
+            <div class="pillset">
+              <label class="pill"><input type="radio" name="side" value="long"> 롱</label>
+              <label class="pill"><input type="radio" name="side" value="short"> 숏</label>
+            </div>
+          </div>
+
+          <div class="field">
+            <label>마진 모드</label>
+            <div class="pillset">
+              <label class="pill"><input type="radio" name="mode" value="isolated"> 격리</label>
+              <label class="pill"><input type="radio" name="mode" value="cross"> 교차</label>
+            </div>
+          </div>
+        </div>
+
+        <div class="row" style="margin-top:10px;">
+          <div class="field" id="levField">
+            <label>레버리지 (격리에서만 반영)</label>
+            <div class="sliderRow">
+              <input id="leverage" type="range" min="1" max="125" step="1" />
+              <input id="leverageNum" type="number" min="1" max="125" step="1" />
+            </div>
+          </div>
+
+          <div class="field" id="crossBalField" style="display:none;">
+            <label>교차 담보 (USDT)</label>
+            <input id="crossBalance" type="number" min="0" step="0.01" />
+            <div class="small">교차 모드에서는 담보(계정 증거금)가 청산가를 좌우합니다.</div>
+          </div>
+
+          <div class="field">
+            <label>유지증거금률 MMR (%)</label>
+            <div class="sliderRow">
+              <input id="mmr" type="range" min="0.1" max="5" step="0.1" />
+              <input id="mmrNum" type="number" min="0.1" max="50" step="0.1" />
+            </div>
+            <div class="small">심볼/포지션 규모에 따라 다르지만, 소액 포지션은 보통 0.4%~0.8% 근처.</div>
+          </div>
+
+          <div class="field">
+            <label>청산/수수료 버퍼 f (%)</label>
+            <div class="sliderRow">
+              <input id="feeBuf" type="range" min="0" max="3" step="0.1" />
+              <input id="feeBufNum" type="number" min="0" max="50" step="0.1" />
+            </div>
+            <div class="small">강제청산 수수료·슬리피지 완충. f가 높을수록 청산가가 더 “안전(멀어짐)”해지지만 효율은 낮아질 수 있습니다.</div>
+          </div>
+        </div>
+
+        <div class="hr"></div>
+
+        <div class="topActions">
+          <label class="pill"><input id="nextPriceIsLiq" type="checkbox"> 다음차수 진입가 = 예상청산가</label>
+          <div class="spacer"></div>
+          <button class="btn secondary" id="btnPreset">예시값 불러오기</button>
+          <button class="btn" id="btnSave">설정 저장</button>
+        </div>
+
+        <div class="footerNote">
+          ⚠️ 본 계산기는 “설명용 근사 모델”입니다. 실제 Binance 청산가는 티어별 유지증거금, 펀딩/수수료, 표시가격(마크프라이스), 포지션/계정 구조에 따라 달라질 수 있습니다.
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>분할 진입 (최대 10차)</h2>
+
+        <div class="tableWrap">
+  <table class="table">
+          <thead>
+            <tr>
+              <th style="width:58px;">차수</th>
+              <th>진입가</th>
+              <th style="width:140px;">진입가 오프셋(%)</th>
+              <th style="width:170px;">포지션 크기(USDT)</th>
+              <th style="width:70px;" class="tdcenter">삭제</th>
+            </tr>
+          </thead>
+          <tbody id="legsBody"></tbody>
+        </table>
+</div>
+
+        <div class="topActions" style="margin-top:10px;">
+          <span class="badge" id="sumNotionalBadge">합계 0 USDT</span>
+          <span class="badge" id="sumQtyBadge">기초 수량(추정) 0</span>
+          <div class="spacer"></div>
+          <button class="btn" id="btnAdd">＋ 추가</button>
+        </div>
+
+        <div class="small" id="avgInfo" style="margin-top:10px;"></div>
+
+        <div class="kpi">
+          <div class="box">
+            <div class="title">예상 청산가</div>
+            <div class="value bad" id="liqPrice">-</div>
+            <div class="hint" id="liqHint">-</div>
+          </div>
+
+          <div class="box">
+            <div class="title">파산가(참고)</div>
+            <div class="value" id="bkPrice">-</div>
+            <div class="hint" id="bkHint">-</div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Helpers ----------
+    const $ = (id) => document.getElementById(id);
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+    const num = (v) => {
+      const x = parseFloat(String(v ?? "").replace(/,/g,""));
+      return Number.isFinite(x) ? x : 0;
+    };
+    const fmt = (v, d=6) => {
+      if (!Number.isFinite(v)) return "-";
+      if (Math.abs(v) >= 1) return v.toLocaleString(undefined, {maximumFractionDigits:d});
+      return v.toLocaleString(undefined, {maximumFractionDigits: Math.max(2, d+2)});
+    };
+    const roundNice = (v) => {
+      if (!Number.isFinite(v) || v <= 0) return v;
+      if (v >= 1000) return Math.round(v);
+      if (v >= 100) return Math.round(v*10)/10;
+      if (v >= 10) return Math.round(v*100)/100;
+      return Math.round(v*1000)/1000;
+    };
+
+    const STORAGE_KEY = "binance_liq_calc_html_v2";
+
+    const DEFAULT = {
+      symbol: "BTCUSDT",
+      side: "long",        // long | short
+      mode: "isolated",    // isolated | cross
+      leverage: 10,
+      crossBalance: 500,
+      mmrPct: 0.5,
+      feeBufferPct: 0.5,
+      nextPriceIsLiq: true,
+      legs: [{ price: 60000, usdt: 600 }],
+    };
+
+    let S = loadState();
+
+    function structuredCloneSafe(o){
+      return JSON.parse(JSON.stringify(o));
+    }
+    function loadState(){
+      try{
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(!raw) return structuredCloneSafe(DEFAULT);
+        const x = JSON.parse(raw);
+        const legs = Array.isArray(x.legs) && x.legs.length ? x.legs.slice(0,10) : structuredCloneSafe(DEFAULT.legs);
+        return { ...structuredCloneSafe(DEFAULT), ...x, legs };
+      }catch(e){
+        return structuredCloneSafe(DEFAULT);
+      }
+    }
+    function saveState(){
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(S));
+      flash("저장 완료");
+    }
+    function flash(msg){
+      const old = document.title;
+      document.title = "✔ " + msg;
+      setTimeout(()=> document.title = old, 800);
+    }
+
+    // ---------- Compute (근사 모델) ----------
+    function compute(){
+      const legs = S.legs
+        .map(l => ({price: Math.max(0, num(l.price)), usdt: Math.max(0, num(l.usdt))}))
+        .filter(l => l.price > 0 && l.usdt > 0);
+
+      const totalNotional = legs.reduce((a,l)=> a + l.usdt, 0);
+      const totalQty = legs.reduce((a,l)=> a + (l.usdt / l.price), 0);
+      const avgPrice = (totalQty > 0) ? (totalNotional / totalQty) : 0;
+
+      const mmrEff = clamp((num(S.mmrPct) + num(S.feeBufferPct)) / 100, 0, 0.99);
+
+      const collateral =
+        (S.mode === "isolated")
+          ? (totalNotional / Math.max(1, num(S.leverage)))
+          : Math.max(0, num(S.crossBalance));
+
+      let liq = NaN, bk = NaN;
+
+      if (totalQty > 0 && avgPrice > 0){
+        if (S.side === "long"){
+          const denom = (1 - mmrEff) * totalQty;
+          liq = denom > 0 ? ((totalQty*avgPrice - collateral) / denom) : NaN;
+          bk  = avgPrice - (collateral / totalQty);
+        } else {
+          liq = ((collateral + totalQty*avgPrice) / ((1 + mmrEff) * totalQty));
+          bk  = avgPrice + (collateral / totalQty);
+        }
+      }
+
+      return { legs, totalNotional, totalQty, avgPrice, collateral, mmrEff, liq, bk };
+    }
+
+    // ---------- UI updates ----------
+    function updateModeUI(){
+      if (S.mode === "isolated"){
+        $("levField").style.display = "";
+        $("crossBalField").style.display = "none";
+      } else {
+        $("levField").style.display = "none";
+        $("crossBalField").style.display = "";
+      }
+    }
+
+    // ✅ 입력 포커스 깨지지 않게: 표(legs)는 "추가/삭제/리셋" 때만 렌더
+    // 입력 중에는 outputs만 갱신
+    function updateOutputs(){
+      updateModeUI();
+      const R = compute();
+
+      $("sumNotionalBadge").textContent = `합계 ${fmt(R.totalNotional, 2)} USDT`;
+      $("sumQtyBadge").textContent = `기초 수량(추정) ${fmt(R.totalQty, 6)}`;
+
+      const first = (S.legs[0] ? num(S.legs[0].price) : 0);
+      $("avgInfo").textContent =
+        `평균 진입가: ${fmt(R.avgPrice, 6)} / 기준가(1차): ${fmt(first, 6)} / 담보: ${fmt(R.collateral, 2)} USDT / 유효 MMR: ${fmt(R.mmrEff*100, 3)}%`;
+
+      $("liqPrice").textContent = Number.isFinite(R.liq) ? fmt(R.liq, 6) : "-";
+      $("bkPrice").textContent  = Number.isFinite(R.bk)  ? fmt(R.bk, 6)  : "-";
+
+      const sideTxt = (S.side === "long") ? "롱" : "숏";
+      const modeTxt = (S.mode === "isolated") ? "격리" : "교차";
+      $("liqHint").textContent = Number.isFinite(R.liq)
+        ? `${modeTxt} · ${sideTxt} 기준 근사 청산가 (버퍼 포함)`
+        : `유효한 진입가/포지션 크기를 입력해 주세요.`;
+
+      $("bkHint").textContent = Number.isFinite(R.bk) ? `참고용 파산가(Equity=0) 근사치` : `-`;
+    }
+
+    function renderLegs(){
+      const body = $("legsBody");
+      body.innerHTML = "";
+
+      const basePrice = (S.legs[0] && num(S.legs[0].price) > 0) ? num(S.legs[0].price) : 0;
+
+      S.legs.forEach((leg, idx) => {
+        const tr = document.createElement("tr");
+        const price = num(leg.price);
+        const usdt  = num(leg.usdt);
+        const offsetPct = (basePrice > 0 && price > 0) ? ((price/basePrice - 1) * 100) : 0;
+
+        tr.innerHTML = `
+          <td class="tdcenter">${idx+1}</td>
+          <td><input data-k="price" data-i="${idx}" type="number" min="0" step="0.01" value="${price || ""}" style="width:100%"></td>
+          <td class="tdnum muted" data-off="${idx}">${fmt(offsetPct, 2)}</td>
+          <td><input data-k="usdt" data-i="${idx}" type="number" min="0" step="0.01" value="${usdt || ""}" style="width:100%"></td>
+          <td class="tdcenter">
+            <button class="btn danger" data-act="del" data-i="${idx}" title="삭제">🗑</button>
+          </td>
+        `;
+        body.appendChild(tr);
+      });
+
+      // 이벤트 바인딩 (입력 중에는 표를 다시 렌더하지 않음!)
+      body.querySelectorAll("input[data-k]").forEach(inp=>{
+        inp.addEventListener("input", (e)=>{
+          const i = parseInt(e.target.dataset.i,10);
+          const k = e.target.dataset.k;
+          // 입력 즉시 state 반영
+          S.legs[i][k] = num(e.target.value);
+
+          // 오프셋 텍스트는 basePrice가 바뀌는(1차 가격 입력) 경우만 갱신 필요.
+          // 하지만 표 전체 리렌더 없이, 오프셋 칸만 계산해서 갱신.
+          const base = (S.legs[0] && num(S.legs[0].price) > 0) ? num(S.legs[0].price) : 0;
+          for(let j=0;j<S.legs.length;j++){
+            const cell = body.querySelector(`td[data-off="${j}"]`);
+            if(!cell) continue;
+            const p = num(S.legs[j].price);
+            const off = (base > 0 && p > 0) ? ((p/base - 1)*100) : 0;
+            cell.textContent = fmt(off, 2);
+          }
+
+          // ✅ 결과만 갱신 (포커스 안 튐)
+          updateOutputs();
+        });
+      });
+
+      body.querySelectorAll("button[data-act='del']").forEach(btn=>{
+        btn.addEventListener("click", (e)=>{
+          const i = parseInt(e.target.dataset.i,10);
+          S.legs.splice(i,1);
+          if (S.legs.length === 0) S.legs = [{price: 60000, usdt: 600}];
+          renderLegs();      // 삭제/추가 때만 렌더
+          updateOutputs();
+        });
+      });
+    }
+
+    function syncRangeNum(rangeId, numId, key, lo, hi){
+      const r = $(rangeId), n = $(numId);
+
+      const setBoth = (v)=>{
+        const vv = clamp(num(v), lo, hi);
+        S[key] = vv;
+        r.value = String(vv);
+        n.value = String(vv);
+        updateOutputs();
+      };
+
+      r.addEventListener("input", ()=> setBoth(r.value));
+      n.addEventListener("input", ()=> setBoth(n.value));
+    }
+
+    function bindTop(){
+      $("symbol").addEventListener("input", (e)=>{
+        S.symbol = e.target.value.trim().toUpperCase();
+      });
+
+      document.querySelectorAll("input[name='side']").forEach(r=>{
+        r.addEventListener("change", ()=>{
+          S.side = document.querySelector("input[name='side']:checked").value;
+          updateOutputs();
+        });
+      });
+
+      document.querySelectorAll("input[name='mode']").forEach(r=>{
+        r.addEventListener("change", ()=>{
+          S.mode = document.querySelector("input[name='mode']:checked").value;
+          updateModeUI();
+          updateOutputs();
+        });
+      });
+
+      syncRangeNum("leverage","leverageNum","leverage",1,125);
+      syncRangeNum("mmr","mmrNum","mmrPct",0.1,50);
+      syncRangeNum("feeBuf","feeBufNum","feeBufferPct",0,50);
+
+      $("crossBalance").addEventListener("input",(e)=>{
+        S.crossBalance = Math.max(0, num(e.target.value));
+        updateOutputs();
+      });
+
+      $("nextPriceIsLiq").addEventListener("change",(e)=>{
+        S.nextPriceIsLiq = !!e.target.checked;
+      });
+
+      $("btnAdd").addEventListener("click", ()=>{
+        if (S.legs.length >= 10) return flash("최대 10차");
+
+        const R = compute();
+        let nextPrice = num(S.legs[S.legs.length-1]?.price) || 0;
+        if (S.nextPriceIsLiq && Number.isFinite(R.liq) && R.liq > 0) nextPrice = roundNice(R.liq);
+
+        const lastUsdt = num(S.legs[S.legs.length-1]?.usdt) || 0;
+        S.legs.push({ price: nextPrice || 0, usdt: lastUsdt || 0 });
+
+        renderLegs();
+        updateOutputs();
+      });
+
+      $("btnPreset").addEventListener("click", ()=>{
+        S = structuredCloneSafe(DEFAULT);
+
+        // 라디오 반영
+        document.querySelectorAll("input[name='side']").forEach(r=> r.checked = (r.value === S.side));
+        document.querySelectorAll("input[name='mode']").forEach(r=> r.checked = (r.value === S.mode));
+
+        // 인풋 반영
+        $("symbol").value = S.symbol;
+        $("leverage").value = $("leverageNum").value = String(S.leverage);
+        $("crossBalance").value = String(S.crossBalance);
+        $("mmr").value = $("mmrNum").value = String(S.mmrPct);
+        $("feeBuf").value = $("feeBufNum").value = String(S.feeBufferPct);
+        $("nextPriceIsLiq").checked = !!S.nextPriceIsLiq;
+
+        updateModeUI();
+        renderLegs();
+        updateOutputs();
+      });
+
+      $("btnSave").addEventListener("click", ()=>{
+        S.side = document.querySelector("input[name='side']:checked").value;
+        S.mode = document.querySelector("input[name='mode']:checked").value;
+        S.symbol = $("symbol").value.trim().toUpperCase();
+        saveState();
+      });
+    }
+
+    function init(){
+      // UI 값 세팅
+      $("symbol").value = S.symbol || "BTCUSDT";
+      document.querySelectorAll("input[name='side']").forEach(r=> r.checked = (r.value === S.side));
+      document.querySelectorAll("input[name='mode']").forEach(r=> r.checked = (r.value === S.mode));
+
+      $("leverage").value = $("leverageNum").value = String(clamp(num(S.leverage),1,125));
+      $("crossBalance").value = String(Math.max(0, num(S.crossBalance)));
+
+      $("mmr").value = $("mmrNum").value = String(clamp(num(S.mmrPct),0.1,50));
+      $("feeBuf").value = $("feeBufNum").value = String(clamp(num(S.feeBufferPct),0,50));
+
+      $("nextPriceIsLiq").checked = !!S.nextPriceIsLiq;
+
+      bindTop();
+      updateModeUI();
+      renderLegs();
+      updateOutputs();
+    }
+
+    init();
+  </script>
+</body>
+</html>
